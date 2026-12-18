@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pesos Reales — Poder de compra y dónde guardar pesos</title>
+  <meta name="description" content="Calculá cuánto equivale hoy un monto del pasado según inflación, UVA y dólar, y compará dónde rinden más tus pesos: plazo fijo, FCI, criptopesos, cauciones y cuentas en USD.">
+  <meta name="theme-color" content="#0f1115" id="theme-color-meta">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Pesos Reales">
+  <meta property="og:description" content="Poder de compra y ranking de rendimientos con datos públicos de Argentina.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script>
+    // Evita parpadeo de tema. Por defecto oscuro; respeta la última elección.
+    try {
+      if (localStorage.getItem('pesos-reales:theme') === 'light') {
+        document.documentElement.classList.remove('dark');
+        document.getElementById('theme-color-meta').setAttribute('content', '#f8fafc');
+      }
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4M16.71 13.88l.7.71-2.82 2.82"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#poder-compra" aria-label="Pesos Reales, inicio">
+        <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-coins"/></svg></span>
+        <span class="brand-text">
+          <span class="brand-name">Pesos Reales</span>
+          <span class="brand-sub">Datos públicos de Argentina</span>
+        </span>
+      </a>
+
+      <nav class="tabs" role="tablist" aria-label="Secciones">
+        <a class="tab" role="tab" id="tab-poder" href="#poder-compra" aria-controls="view-poder" aria-selected="true">Poder de compra</a>
+        <a class="tab" role="tab" id="tab-tasas" href="#tasas" aria-controls="view-tasas" aria-selected="false" tabindex="-1">Dónde guardar pesos</a>
+      </nav>
+
+      <button type="button" id="theme-toggle" class="icon-btn" aria-label="Cambiar a tema claro">
+        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="contenido" class="container main">
+
+    <!-- ============ SECCIÓN 1: PODER DE COMPRA ============ -->
+    <section id="view-poder" class="view" role="tabpanel" aria-labelledby="tab-poder">
+      <div class="page-head">
+        <h1>¿Cuánto valía tu plata?</h1>
+        <p class="lead">Convertí un monto del pasado a pesos de hoy según inflación, UVA o dólar. Y mirá cómo evolucionó en el tiempo.</p>
+      </div>
+
+      <div id="poder-error" class="banner banner-error" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+        <div class="banner-body">
+          <strong>No pudimos cargar los datos.</strong>
+          <span id="poder-error-detail">Revisá tu conexión e intentá de nuevo.</span>
+        </div>
+        <button type="button" class="btn btn-small" id="poder-retry">Reintentar</button>
+      </div>
+
+      <form class="card calc-card" id="poder-form" novalidate>
+        <div class="calc-grid">
+          <div class="field field-monto">
+            <label for="pc-monto">Monto</label>
+            <div class="money-input">
+              <span class="money-prefix" aria-hidden="true">$</span>
+              <input id="pc-monto" name="monto" type="text" inputmode="decimal" autocomplete="off" value="1.000.000" aria-describedby="pc-monto-hint">
+            </div>
+            <span class="field-hint" id="pc-monto-hint">En pesos argentinos</span>
+          </div>
+
+          <div class="field">
+            <label for="pc-desde">Desde</label>
+            <input id="pc-desde" name="desde" type="date" min="1943-01-01" required>
+          </div>
+
+          <div class="field field-hasta">
+            <label for="pc-hasta">Hasta</label>
+            <input id="pc-hasta" name="hasta" type="date" min="1943-01-01" required>
+          </div>
+
+          <button type="button" class="icon-btn swap-btn" id="pc-swap" aria-label="Invertir fechas" title="Invertir fechas">
+            <svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>
+          </button>
+        </div>
+
+        <div class="quick-row" aria-label="Fechas rápidas">
+          <button type="button" class="chip" data-quick="1y">Hace 1 año</button>
+          <button type="button" class="chip" data-quick="5y">Hace 5 años</button>
+          <button type="button" class="chip" data-quick="dic2023">Dic 2023</button>
+          <button type="button" class="chip" data-quick="2001">Dic 2001</button>
+        </div>
+
+        <fieldset class="pattern-fieldset">
+          <legend>Medir según</legend>
+          <div class="segmented" id="pc-patrones" role="radiogroup" aria-label="Patrón de conversión">
+            <label class="seg-item"><input type="radio" name="patron" value="inflacion" checked><span>Inflación</span></label>
+            <label class="seg-item"><input type="radio" name="patron" value="uva"><span>UVA</span></label>
+            <label class="seg-item"><input type="radio" name="patron" value="oficial"><span>Oficial</span></label>
+            <label class="seg-item"><input type="radio" name="patron" value="blue"><span>Blue</span></label>
+            <label class="seg-item"><input type="radio" name="patron" value="mep"><span>MEP</span></label>
+            <label class="seg-item"><input type="radio" name="patron" value="ccl"><span>CCL</span></label>
+          </div>
+        </fieldset>
+      </form>
+
+      <div class="card result-card" aria-live="polite">
+        <div class="result-main">
+          <p class="result-label" id="pc-result-label">Para comprar lo mismo que $1.000.000 en diciembre de 2025 necesitás hoy</p>
+          <p class="result-value" id="pc-result-value">—</p>
+          <div class="result-meta">
+            <span class="delta" id="pc-delta">—</span>
+            <span class="muted" id="pc-meta"></span>
+          </div>
+        </div>
+        <p class="result-note" id="pc-warning" hidden></p>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-head">
+          <div>
+            <h2>Evolución del poder de compra</h2>
+            <p class="muted" id="pc-chart-sub"></p>
+          </div>
+          <label class="switch" id="pc-real-wrap" hidden>
+            <input type="checkbox" id="pc-real">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-label" id="pc-real-label">Descontar inflación</span>
+          </label>
+        </div>
+        <div id="pc-chart" class="chart-wrap">
+          <p class="chart-empty">Cargando serie…</p>
+        </div>
+        <p class="chart-caption" id="pc-chart-note"></p>
+      </div>
+
+      <section aria-labelledby="pc-compare-title">
+        <div class="section-head">
+          <h2 id="pc-compare-title">El mismo monto según cada patrón</h2>
+          <p class="muted">Tocá una tarjeta para ver esa serie en el gráfico.</p>
+        </div>
+        <div class="compare-grid" id="pc-compare"></div>
+      </section>
+    </section>
+
+    <!-- ============ SECCIÓN 2: DÓNDE GUARDAR PESOS ============ -->
+    <section id="view-tasas" class="view" role="tabpanel" aria-labelledby="tab-tasas" hidden>
+      <div class="page-head">
+        <h1>¿Dónde conviene guardar pesos?</h1>
+        <p class="lead">Compará plazo fijo, fondos money market, criptopesos y cauciones, con la inflación esperada como vara.</p>
+      </div>
+
+      <div id="tasas-error" class="banner banner-error" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+        <div class="banner-body">
+          <strong>No pudimos cargar las tasas.</strong>
+          <span id="tasas-error-detail">Revisá tu conexión e intentá de nuevo.</span>
+        </div>
+        <button type="button" class="btn btn-small" id="tasas-retry">Reintentar</button>
+      </div>
+
+      <div class="stats-grid" id="tasas-stats" aria-label="Datos macro de referencia">
+        <div class="stat-card skeleton" aria-hidden="true"></div>
+        <div class="stat-card skeleton" aria-hidden="true"></div>
+        <div class="stat-card skeleton" aria-hidden="true"></div>
+        <div class="stat-card skeleton" aria-hidden="true"></div>
+      </div>
+
+      <form class="card calc-card" id="tasas-form" novalidate>
+        <div class="calc-grid calc-grid-2">
+          <div class="field">
+            <label for="ts-monto">Monto a invertir</label>
+            <div class="money-input">
+              <span class="money-prefix" aria-hidden="true">$</span>
+              <input id="ts-monto" name="monto" type="text" inputmode="decimal" autocomplete="off" value="1.000.000">
+            </div>
+          </div>
+          <div class="field">
+            <label for="ts-plazo">Plazo</label>
+            <select id="ts-plazo" name="plazo">
+              <option value="30" selected>30 días</option>
+              <option value="60">60 días</option>
+              <option value="90">90 días</option>
+              <option value="180">180 días</option>
+              <option value="365">365 días</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-row" role="group" aria-label="Filtrar por tipo de instrumento">
+          <button type="button" class="chip chip-filter is-active" data-filter="todos" aria-pressed="true">Todos</button>
+          <button type="button" class="chip chip-filter" data-filter="plazo_fijo" aria-pressed="false">Plazo fijo</button>
+          <button type="button" class="chip chip-filter" data-filter="fci" aria-pressed="false">FCI money market</button>
+          <button type="button" class="chip chip-filter" data-filter="cripto" aria-pressed="false">Criptopesos</button>
+          <button type="button" class="chip chip-filter" data-filter="caucion" aria-pressed="false">Cauciones</button>
+        </div>
+      </form>
+
+      <div id="tasas-partial" class="banner banner-warn" role="status" hidden></div>
+
+      <div class="card table-card">
+        <div class="card-head">
+          <div>
+            <h2>Ranking de rendimientos</h2>
+            <p class="muted" id="ts-table-sub">—</p>
+          </div>
+          <span class="pill pill-neutral" id="ts-count">—</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="ts-table">
+            <thead>
+              <tr>
+                <th scope="col">Opción</th>
+                <th scope="col" class="num">TNA <span class="th-sub">/ TEA</span></th>
+                <th scope="col" class="num" id="ts-gain-head">Rinde en 30 días</th>
+                <th scope="col" class="num">Tasa real <span class="th-sub">vs. REM</span></th>
+              </tr>
+            </thead>
+            <tbody id="ts-tbody"></tbody>
+          </table>
+        </div>
+        <p class="table-empty" id="ts-empty" hidden>No hay opciones para este filtro.</p>
+        <div class="table-foot">
+          <button type="button" class="btn btn-small" id="ts-more" hidden>Mostrar todas</button>
+        </div>
+      </div>
+
+      <section class="card strip-card" aria-labelledby="ts-pf-title">
+        <div class="card-head">
+          <div>
+            <h2 id="ts-pf-title">Mejor plazo fijo según el plazo</h2>
+            <p class="muted">TNA más alta con tramo vigente para cada plazo. Tocá uno para simularlo.</p>
+          </div>
+        </div>
+        <div class="term-strip" id="ts-term-strip"></div>
+      </section>
+
+      <section class="card usd-card" aria-labelledby="ts-usd-title">
+        <div class="card-head">
+          <div>
+            <h2 id="ts-usd-title">Cuentas remuneradas en dólares</h2>
+            <p class="muted">Rendimiento anual en USD según el último relevamiento. No cubre inflación en dólares.</p>
+          </div>
+        </div>
+        <div class="usd-controls">
+          <div class="field">
+            <label for="ts-usd-monto">Monto en dólares</label>
+            <div class="money-input">
+              <span class="money-prefix" aria-hidden="true">US$</span>
+              <input id="ts-usd-monto" name="usd" type="text" inputmode="decimal" autocomplete="off" value="1.000">
+            </div>
+          </div>
+          <p class="muted usd-note">Se calcula al plazo elegido arriba (<span id="ts-usd-plazo">30 días</span>). Si el monto supera el tope remunerado, solo se calcula el rendimiento hasta ese tope.</p>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="ts-usd-table">
+            <thead>
+              <tr>
+                <th scope="col">Entidad</th>
+                <th scope="col" class="num">Tasa anual</th>
+                <th scope="col" class="num">Tope remunerado</th>
+                <th scope="col" class="num">Ganancia estimada</th>
+              </tr>
+            </thead>
+            <tbody id="ts-usd-tbody"></tbody>
+          </table>
+        </div>
+        <p class="table-empty" id="ts-usd-empty" hidden>No hay cuentas en dólares disponibles.</p>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Datos de <a href="https://argentinadatos.com" target="_blank" rel="noopener">ArgentinaDatos</a> (API pública no oficial, CC/MIT). Información con fines informativos, no es asesoramiento financiero. Rendimientos pasados no garantizan resultados futuros.</p>
+      <p class="muted" id="footer-updated"></p>
+    </div>
+  </footer>
+
+  <noscript>
+    <div class="noscript">Esta aplicación necesita JavaScript para consultar la API de ArgentinaDatos y calcular los resultados.</div>
+  </noscript>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
