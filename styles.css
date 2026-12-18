@@ -346,6 +346,17 @@ select {
   pointer-events: none;
 }
 .money-input input { padding-left: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.money-input.is-usd input { padding-left: 50px; }
+
+.pc-currency-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: end;
+}
+.pc-currency-row > .field { flex: 1 1 220px; max-width: 320px; }
+.field-label { font-size: 0.8rem; font-weight: 600; color: var(--text-soft); }
+.segmented.segmented-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .calc-card { display: flex; flex-direction: column; gap: 16px; }
 
@@ -490,6 +501,7 @@ select {
   border-radius: var(--radius-sm);
   padding: 8px 10px;
 }
+.result-sub { font-size: 0.8rem; color: var(--muted); max-width: 80ch; }
 
 /* ---------- Chart ---------- */
 .chart-card { overflow: hidden; }

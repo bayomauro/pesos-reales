@@ -3,11 +3,11 @@
 import { clearMemoryCache } from './api.js';
 import { renderLineChart } from './chart.js';
 import {
-  PATTERNS, PATTERN_ORDER, buildSeries, convertPattern, deflateSeries,
-  getDolar, getIPC, getUVA, isPatternAvailableFrom,
+  PATTERNS, PATTERN_ORDER, buildSeries, convertPattern, convertUsdToArs, deflateSeries,
+  getDolar, getDolarRate, getIPC, getUVA, isPatternAvailableFrom,
 } from './datos.js';
 import {
-  compactARS, fmtARS, fmtDate, fmtDateLong, fmtMonth, fmtPct,
+  compactARS, fmtARS, fmtDate, fmtDateLong, fmtMonth, fmtPct, fmtUSD,
   formatAmountInput, isValidISO, minusYearsISO, monthOf, parseAmount, todayISO,
 } from './format.js';
 import { buildHash, replaceHash } from './urlstate.js';
@@ -18,11 +18,18 @@ export function createPoderCompra() {
   const els = {
     form: $('#poder-form'),
     monto: $('#pc-monto'),
+    moneyWrap: $('#pc-money-wrap'),
+    prefix: $('#pc-prefix'),
+    montoHint: $('#pc-monto-hint'),
+    moneda: $('#pc-moneda'),
+    ref: $('#pc-ref'),
+    refWrap: $('#pc-ref-wrap'),
     desde: $('#pc-desde'),
     hasta: $('#pc-hasta'),
     swap: $('#pc-swap'),
     quick: document.querySelectorAll('[data-quick]'),
     patrones: $('#pc-patrones'),
+    usdNote: $('#pc-usd-note'),
     resultLabel: $('#pc-result-label'),
     resultValue: $('#pc-result-value'),
     delta: $('#pc-delta'),
@@ -40,9 +47,12 @@ export function createPoderCompra() {
     retry: $('#poder-retry'),
   };
 
+  const DOLLAR_REFS = ['blue', 'oficial', 'mep', 'ccl'];
   const hoy = todayISO();
   const state = {
     monto: 1000000,
+    moneda: 'ars',
+    ref: 'blue',
     desde: minusYearsISO(hoy, 1),
     hasta: hoy,
     patron: 'inflacion',
@@ -61,6 +71,14 @@ export function createPoderCompra() {
     els.hasta.value = state.hasta;
     els.desde.max = hoy;
     els.hasta.max = hoy;
+    const esUSD = state.moneda === 'usd';
+    els.prefix.textContent = esUSD ? 'US$' : '$';
+    els.montoHint.textContent = esUSD ? 'En dólares estadounidenses' : 'En pesos argentinos';
+    els.moneyWrap.classList.toggle('is-usd', esUSD);
+    const monedaRadio = els.moneda.querySelector(`input[value="${state.moneda}"]`);
+    if (monedaRadio) monedaRadio.checked = true;
+    els.ref.value = state.ref;
+    els.refWrap.hidden = !esUSD;
     const radio = els.patrones.querySelector(`input[value="${state.patron}"]`);
     if (radio) radio.checked = true;
     els.real.checked = state.real;
@@ -69,6 +87,8 @@ export function createPoderCompra() {
   function getParams() {
     return {
       monto: state.monto,
+      moneda: state.moneda === 'usd' ? 'usd' : '',
+      ref: state.moneda === 'usd' ? state.ref : '',
       desde: state.desde,
       hasta: state.hasta,
       patron: state.patron,
@@ -91,13 +111,60 @@ export function createPoderCompra() {
     els.delta.textContent = '—';
     els.delta.className = 'delta';
     els.meta.textContent = '';
+    els.usdNote.hidden = true;
+    els.usdNote.textContent = '';
     els.warning.hidden = true;
   }
 
-  async function renderResult(myToken) {
-    const r = await convertPattern(state.patron, state.desde, state.hasta, state.monto);
+  async function computeBase() {
+    if (state.moneda !== 'usd') return { ok: true, ars: state.monto, rate: null };
+    return convertUsdToArs(state.ref, state.monto, state.desde);
+  }
+
+  function renderBaseFailure(base) {
+    els.resultLabel.textContent = '';
+    els.resultValue.textContent = 'Sin datos';
+    els.delta.textContent = '—';
+    els.delta.className = 'delta';
+    els.meta.textContent = '';
+    els.usdNote.hidden = true;
+    els.usdNote.textContent = '';
+    els.realWrap.hidden = true;
+    els.chartSub.textContent = '';
+    els.chartNote.textContent = '';
+    els.chart.innerHTML = '<p class="chart-empty">No se pudo convertir el monto en dólares para esa fecha.</p>';
+    els.warning.hidden = false;
+    if (base.reason === 'error') {
+      els.warning.textContent = 'No pudimos cargar la cotización del dólar. Revisá tu conexión e intentá de nuevo.';
+    } else if (base.desde) {
+      const detalle = base.detalle || `Hay datos desde ${fmtDate(base.desde)}.`;
+      els.warning.textContent = `${detalle} Probá con una fecha desde el ${fmtDate(base.desde)} o elegí otro dólar.`;
+    } else {
+      els.warning.textContent = 'No hay cotización para esa fecha y ese dólar.';
+    }
+  }
+
+  async function renderUsdNote(myToken, base, arsValue) {
+    if (state.moneda !== 'usd') {
+      els.usdNote.hidden = true;
+      els.usdNote.textContent = '';
+      return;
+    }
+    let text = `Conversión: ${fmtUSD(state.monto)} × ${fmtARS(base.rate)} (${base.label.toLowerCase()}, ${fmtDate(base.fecha)}) = ${fmtARS(base.ars)}.`;
+    const todayRate = await getDolarRate(state.ref, state.hasta);
+    if (myToken !== token) return;
+    if (todayRate.ok && todayRate.rate > 0) {
+      text += ` Equivale a ${fmtUSD(arsValue / todayRate.rate)} al ${todayRate.label.toLowerCase()} del ${fmtDate(todayRate.fecha)}.`;
+    }
+    els.usdNote.textContent = text;
+    els.usdNote.hidden = false;
+  }
+
+  async function renderResult(myToken, base) {
+    const r = await convertPattern(state.patron, state.desde, state.hasta, base.ars);
     if (myToken !== token) return;
     const cfg = PATTERNS[state.patron];
+    const esUSD = state.moneda === 'usd';
 
     if (!r.ok) {
       els.resultLabel.textContent = '';
@@ -105,6 +172,8 @@ export function createPoderCompra() {
       els.delta.textContent = '—';
       els.delta.className = 'delta';
       els.meta.textContent = '';
+      els.usdNote.hidden = true;
+      els.usdNote.textContent = '';
       if (r.reason === 'error') {
         els.warning.hidden = false;
         els.warning.textContent = 'No pudimos cargar esta serie. Revisá tu conexión e intentá de nuevo.';
@@ -119,13 +188,16 @@ export function createPoderCompra() {
       return;
     }
 
-    els.resultLabel.textContent = `Para comprar lo mismo que ${fmtARS(state.monto)} el ${fmtDateLong(state.desde)} necesitás:`;
+    els.resultLabel.textContent = esUSD
+      ? `Para comprar lo mismo que ${fmtUSD(state.monto)} del ${fmtDateLong(state.desde)} necesitás:`
+      : `Para comprar lo mismo que ${fmtARS(state.monto)} el ${fmtDateLong(state.desde)} necesitás:`;
     els.resultValue.textContent = fmtARS(r.value);
     const up = r.cambio > 0.00005;
     const down = r.cambio < -0.00005;
     els.delta.className = `delta${up ? ' is-up' : ''}${down ? ' is-down' : ''}`;
     els.delta.textContent = r.cambio === 0 ? 'Sin cambios' : fmtPct(r.cambio, { signed: true });
     els.meta.textContent = `${r.asOfText === 'hoy' ? 'Hoy' : r.asOfText.charAt(0).toUpperCase() + r.asOfText.slice(1)} · ${r.meta}`;
+    void renderUsdNote(myToken, base, r.value);
     if (r.note) {
       els.warning.hidden = false;
       els.warning.textContent = r.note;
@@ -142,10 +214,12 @@ export function createPoderCompra() {
     }
   }
 
-  async function renderCompare(myToken) {
-    const results = await Promise.all(
-      PATTERN_ORDER.map(async (key) => ({ key, res: await convertPattern(key, state.desde, state.hasta, state.monto) })),
-    );
+  async function renderCompare(myToken, base) {
+    const results = base.ok
+      ? await Promise.all(
+        PATTERN_ORDER.map(async (key) => ({ key, res: await convertPattern(key, state.desde, state.hasta, base.ars) })),
+      )
+      : PATTERN_ORDER.map((key) => ({ key, res: base }));
     if (myToken !== compareToken) return;
     els.compare.innerHTML = results
       .map(({ key, res }) => {
@@ -160,6 +234,8 @@ export function createPoderCompra() {
           const down = res.cambio < -0.00005;
           subHTML = res.cambio === 0 ? 'Sin cambios' : fmtPct(res.cambio, { signed: true });
           subClass += up ? ' is-up' : down ? ' is-down' : '';
+        } else if (!base.ok) {
+          subHTML = base.reason === 'error' ? 'No se pudo cargar' : 'Sin datos';
         } else if (res.reason === 'error') {
           subHTML = 'No se pudo cargar';
         } else if (res.desde) {
@@ -175,12 +251,15 @@ export function createPoderCompra() {
       .join('');
   }
 
-  async function renderChart(myToken) {
+  async function renderChart(myToken, base) {
     const s = state;
     const cfg = PATTERNS[s.patron];
-    els.chartSub.textContent = `${fmtARS(s.monto)} según ${cfg.label} · ${fmtDate(s.desde)} → ${fmtDate(s.hasta)}`;
+    const baseText = state.moneda === 'usd'
+      ? `${fmtUSD(s.monto)} (${fmtARS(base.ars)})`
+      : fmtARS(base.ars);
+    els.chartSub.textContent = `${baseText} según ${cfg.label} · ${fmtDate(s.desde)} → ${fmtDate(s.hasta)}`;
     els.chartNote.textContent = '';
-    const baseSeries = await buildSeries(s.patron, s.desde, s.hasta, s.monto);
+    const baseSeries = await buildSeries(s.patron, s.desde, s.hasta, base.ars);
     if (myToken !== token) return;
 
     if (!baseSeries || !baseSeries.points.length) {
@@ -205,7 +284,7 @@ export function createPoderCompra() {
     const cfgLabel = cfg.label;
     renderLineChart(els.chart, {
       points,
-      label: `${cfgLabel} para ${fmtARS(s.monto)} desde ${fmtDate(s.desde)} hasta ${fmtDate(s.hasta)}${realApplied ? ', en pesos de la fecha de origen' : ''}`,
+      label: `${cfgLabel} para ${fmtARS(base.ars)} desde ${fmtDate(s.desde)} hasta ${fmtDate(s.hasta)}${realApplied ? ', en pesos de la fecha de origen' : ''}`,
       yFormat: (v) => fmtARS(v),
       yTickFormat: (v) => compactARS(v),
     });
@@ -225,13 +304,24 @@ export function createPoderCompra() {
     els.chartNote.textContent = notes.join(' ');
   }
 
+  async function run(myToken) {
+    const base = await computeBase();
+    if (myToken !== token) return;
+    if (!base.ok) {
+      renderBaseFailure(base);
+      renderCompare(++compareToken, base);
+      return;
+    }
+    renderResult(myToken, base);
+    renderChart(myToken, base);
+    renderCompare(++compareToken, base);
+  }
+
   function render() {
     const myToken = ++token;
     syncHash();
     setLoading();
-    renderResult(myToken);
-    renderChart(myToken);
-    renderCompare(++compareToken);
+    void run(myToken);
   }
 
   async function init(force = false) {
@@ -254,6 +344,10 @@ export function createPoderCompra() {
   function applyParams(params) {
     const m = parseAmount(params.get('monto'));
     if (Number.isFinite(m) && m > 0) state.monto = m;
+    const moneda = params.get('moneda');
+    if (moneda === 'usd' || moneda === 'ars') state.moneda = moneda;
+    const ref = params.get('ref');
+    if (ref && DOLLAR_REFS.includes(ref)) state.ref = ref;
     const desde = params.get('desde');
     const hasta = params.get('hasta');
     if (desde && isValidISO(desde) && desde >= '1943-01-01' && desde <= hoy) state.desde = desde;
@@ -271,6 +365,20 @@ export function createPoderCompra() {
   /* -------------------------- Eventos -------------------------- */
 
   els.form.addEventListener('submit', (e) => e.preventDefault());
+
+  els.moneda.addEventListener('change', (e) => {
+    const value = e.target.value;
+    if (value !== 'ars' && value !== 'usd') return;
+    state.moneda = value;
+    syncInputs();
+    render();
+  });
+
+  els.ref.addEventListener('change', () => {
+    state.ref = DOLLAR_REFS.includes(els.ref.value) ? els.ref.value : 'blue';
+    syncInputs();
+    render();
+  });
 
   els.monto.addEventListener('input', () => {
     clearTimeout(montoTimer);

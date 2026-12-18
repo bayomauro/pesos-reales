@@ -256,6 +256,41 @@ function convertDolar(dolar, cfg, from, to, amount) {
   };
 }
 
+// Cotización de venta del dólar de referencia para una fecha (último dato disponible).
+export async function getDolarRate(patternKey, dateISO) {
+  const cfg = PATTERNS[patternKey];
+  if (!cfg || cfg.kind !== 'dolar') return { ok: false, reason: 'desconocido' };
+  try {
+    const dolar = await getDolar(cfg.casa);
+    if (dateISO < dolar.first.fecha) {
+      return {
+        ok: false,
+        reason: 'sin-datos',
+        desde: dolar.first.fecha,
+        detalle: `La serie del ${cfg.label.toLowerCase()} empieza el ${fmtDate(dolar.first.fecha)}.`,
+      };
+    }
+    const hit = lookupOnOrBefore(dolar.list, dateISO);
+    if (!hit) return { ok: false, reason: 'sin-datos', desde: dolar.first.fecha };
+    return {
+      ok: true,
+      rate: hit.item.venta,
+      fecha: hit.item.fecha,
+      label: cfg.label,
+      key: patternKey,
+    };
+  } catch {
+    return { ok: false, reason: 'error' };
+  }
+}
+
+// Convierte un monto en USD a ARS usando la venta del dólar elegido en la fecha indicada.
+export async function convertUsdToArs(patternKey, usd, dateISO) {
+  const r = await getDolarRate(patternKey, dateISO);
+  if (!r.ok) return r;
+  return { ...r, ars: usd * r.rate };
+}
+
 export async function convertPattern(pattern, from, to, amount) {
   const cfg = PATTERNS[pattern];
   if (!cfg) return { ok: false, reason: 'desconocido' };

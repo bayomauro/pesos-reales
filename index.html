@@ -79,8 +79,8 @@
         <div class="calc-grid">
           <div class="field field-monto">
             <label for="pc-monto">Monto</label>
-            <div class="money-input">
-              <span class="money-prefix" aria-hidden="true">$</span>
+            <div class="money-input" id="pc-money-wrap">
+              <span class="money-prefix" id="pc-prefix" aria-hidden="true">$</span>
               <input id="pc-monto" name="monto" type="text" inputmode="decimal" autocomplete="off" value="1.000.000" aria-describedby="pc-monto-hint">
             </div>
             <span class="field-hint" id="pc-monto-hint">En pesos argentinos</span>
@@ -99,6 +99,25 @@
           <button type="button" class="icon-btn swap-btn" id="pc-swap" aria-label="Invertir fechas" title="Invertir fechas">
             <svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>
           </button>
+        </div>
+
+        <div class="pc-currency-row">
+          <div class="field">
+            <span class="field-label" id="pc-moneda-label">Moneda del monto</span>
+            <div class="segmented segmented-2" id="pc-moneda" role="radiogroup" aria-labelledby="pc-moneda-label">
+              <label class="seg-item"><input type="radio" name="moneda" value="ars" checked><span>$ ARS</span></label>
+              <label class="seg-item"><input type="radio" name="moneda" value="usd"><span>US$ USD</span></label>
+            </div>
+          </div>
+          <div class="field" id="pc-ref-wrap" hidden>
+            <label for="pc-ref">Dólar de referencia (fecha desde)</label>
+            <select id="pc-ref" name="ref">
+              <option value="blue" selected>Blue</option>
+              <option value="oficial">Oficial</option>
+              <option value="mep">MEP</option>
+              <option value="ccl">CCL</option>
+            </select>
+          </div>
         </div>
 
         <div class="quick-row" aria-label="Fechas rápidas">
@@ -129,6 +148,7 @@
             <span class="delta" id="pc-delta">—</span>
             <span class="muted" id="pc-meta"></span>
           </div>
+          <p class="result-sub" id="pc-usd-note" hidden></p>
         </div>
         <p class="result-note" id="pc-warning" hidden></p>
       </div>
