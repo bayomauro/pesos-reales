@@ -7,21 +7,6 @@ Aplicación web estática con dos herramientas sobre datos públicos de Argentin
 
 Los datos salen de la API pública [ArgentinaDatos](https://argentinadatos.com) sin autenticación. No hay backend ni build: HTML, CSS y módulos ES nativos.
 
-## Correr localmente
-
-Los módulos ES necesitan un servidor HTTP (no abrir con `file://`):
-
-```bash
-cd pesos-reales
-python3 -m http.server 8000
-```
-
-Abrir <http://localhost:8000>.
-
-## Publicar
-
-Cualquier hosting estático sirve (GitHub Pages, Cloudflare Pages, Netlify). Subir esta carpeta como raíz del sitio. No requiere variables de entorno.
-
 ## Estructura
 
 ```
@@ -56,11 +41,9 @@ pesos-reales/
 
 ## Decisiones técnicas
 
-- **Sin librerías externas**: no se carga Tailwind, iconos ni Chart.js por CDN. El gráfico es SVG generado a mano y los íconos son símbolos SVG inline. El único recurso externo es la API.
 - **Caché**: memoria + `localStorage` con TTL por endpoint (30 min para tasas, 5 min para cauciones, 3-6 h para series históricas y REM). Si la red falla se usa el último dato cacheado.
 - **Estado en URL**: monto, moneda, dólar de referencia, fechas, patrón, plazo y filtros quedan en el hash para poder compartir o recargar sin perder el contexto. Cambiar de pestaña no pisa lo cargado en la otra.
 - **Dólares**: se cargan bajo demanda según el patrón o el dólar de referencia elegido (las series por casa pesan entre 300 y 550 KB). El gráfico muestrea a lo sumo 280 puntos. Para montos en USD se usa la venta del dólar de referencia en la fecha "Desde" (último dato hábil disponible) y se reutiliza la misma serie cacheada para el equivalente en USD de la fecha "Hasta".
-- **Fuentes de dólar histórico relevadas**: la API de ArgentinaDatos ya cubre oficial, blue, MEP y CCL diarios desde 2011 (MEP desde 2018), sin token y con CORS abierto. La API v4 del BCRA (`api.bcra.gob.ar/estadisticas/v4.0/monetarias/4`) es abierta y trae el tipo de cambio minorista oficial desde 2010, pero solo oficial y sin cabeceras CORS para navegador. Bluelytics (`api.bluelytics.com.ar/v2/evolution.json`) trae oficial y blue desde 2011 con CORS pero pesa ~700 KB y es redundante. DolarAPI.com solo publica cotizaciones actuales, sin histórico.
 - **Cálculos**: la TNA se anualiza a TEA con `(1 + tna/365)^365 - 1`; la proyección al plazo es lineal (`monto × tna × días/365`) para comparar todas las opciones con la misma vara. La tasa real usa la mediana del REM a 12 meses. Los FCI usan la `tnaEstimada` publicada y son rendimientos históricos, no garantizados.
 - **Accesibilidad**: foco visible, controles de 44 px, etiquetas asociadas, `aria-pressed` en filtros y tarjetas, estados por texto además de color, `prefers-reduced-motion` y tabla que se convierte en tarjetas en mobile.
 
